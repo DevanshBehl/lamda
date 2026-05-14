@@ -230,6 +230,7 @@ export function MapView({
     const m = mapRef.current;
     if (!m || !mapLoaded || !sourceCity || !destCity) {
       setRouteData(null);
+      onRouteCalculated?.(null);
       overlayRef.current?.setProps({ layers: [] });
       return;
     }
@@ -253,7 +254,10 @@ export function MapView({
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data: RouteCalculationResponse = await res.json();
-        if (!cancelled) setRouteData(data);
+        if (!cancelled) {
+          setRouteData(data);
+          onRouteCalculated?.(data);
+        }
       } catch (err) {
         if (!cancelled) console.error("[MapView] Route fetch error:", err);
       } finally {
@@ -262,7 +266,7 @@ export function MapView({
     })();
 
     return () => { cancelled = true; };
-  }, [sourceCity, destCity, mapLoaded]);
+  }, [sourceCity, destCity, mapLoaded, onRouteCalculated]);
 
   // ── Deck.gl layer sync ────────────────────────────────────────────────────
 
@@ -380,35 +384,6 @@ export function MapView({
             ports in the right panel →
           </p>
         </div>
-      )}
-
-      {/* ── Chokepoint legend (shows when route has detected chokepoints) ── */}
-      {routeData && routeData.detectedChokepoints.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0 }}
-          className="absolute bottom-4 left-4 z-10 bg-black/85 backdrop-blur-md border border-white/10
-                     rounded-xl p-3 max-w-[260px]"
-        >
-          <div className="text-[10px] text-[#52525b] uppercase font-semibold tracking-wider mb-2">
-            Detected chokepoints ({routeData.detectedChokepoints.length})
-          </div>
-          <ul className="space-y-1.5">
-            {routeData.detectedChokepoints.map((cp) => {
-              const colors = SEVERITY_COLORS[cp.severity];
-              return (
-                <li key={cp.id} className="flex items-start gap-2">
-                  <span className={`mt-1 flex-shrink-0 w-1.5 h-1.5 rounded-full ${colors.dot}`} />
-                  <div>
-                    <div className={`text-[11px] font-bold ${colors.label}`}>{cp.name}</div>
-                    <div className="text-[10px] text-[#52525b] leading-tight">{cp.description}</div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </motion.div>
       )}
 
       {/* ── Dark MapLibre control overrides ── */}

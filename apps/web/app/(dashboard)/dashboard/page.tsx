@@ -1,19 +1,20 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
+import { useState, useEffect, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Search, Home, ChevronRight, ChevronDown,
   ShieldCheck, BrainCircuit, Ship, CloudSun, Anchor, Globe, TrendingUp,
   MoreVertical, ArrowUpRight, ArrowDownRight, Map, Maximize2, RotateCw,
-  Zap, Cpu, ArrowDown,
+  Zap, Cpu, ArrowDown, AlertTriangle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PortDropdown } from "@/components/dashboard/port-dropdown";
 import { MapView } from "@/components/dashboard/map-view";
 import type { AgentMetric } from "@/app/api/agent-metrics/route";
+import type { RouteCalculationResponse, DetectedChokepoint } from "@/lib/routing-types";
 
 // ---- Metric config (static, non-changing parts per metric) ----
 
@@ -155,6 +156,11 @@ export default function DashboardPage() {
   const [activeFilter, setActiveFilter] = useState("all");
   const [activeTab, setActiveTab] = useState("monitor");
   const [riskThreshold, setRiskThreshold] = useState(62);
+  const [routeData, setRouteData] = useState<RouteCalculationResponse | null>(null);
+
+  const handleRouteCalculated = useCallback((data: RouteCalculationResponse | null) => {
+    setRouteData(data);
+  }, []);
 
   // Dynamic metric values (updated from backend)
   const [metricValues, setMetricValues] = useState<Record<string, AgentMetric>>(
@@ -353,7 +359,12 @@ export default function DashboardPage() {
               <h3 className="text-xl font-bold text-white">Route Map</h3>
             </div>
           </div>
-          <MapView sourceCity={sourceCity} destCity={destCity} className="h-96" />
+          <MapView
+            sourceCity={sourceCity}
+            destCity={destCity}
+            className="h-96"
+            onRouteCalculated={handleRouteCalculated}
+          />
         </div>
 
         {/* Supply Chain Nodes Table */}
@@ -483,7 +494,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Right Panel — source/dest dropdowns here drive the map above */}
-      <aside className="fixed right-0 top-0 z-40 h-screen w-80 bg-background border-l border-[#1f1f22] flex flex-col p-6">
+      <aside className="fixed right-0 top-0 z-40 h-screen w-80 bg-background border-l border-[#1f1f22] flex flex-col p-6 overflow-y-auto">
         {/* Alert */}
         <div className="flex items-center justify-between mb-8 text-xs font-medium p-2 -m-2 rounded-xl hover:bg-red-500/5 cursor-pointer transition-all flex-shrink-0">
           <div className="flex items-center gap-2">
@@ -615,6 +626,107 @@ export default function DashboardPage() {
             </Button>
           </div>
         </div>
+
+        {/* ── Detected Chokepoints Panel ── */}
+        <AnimatePresence>
+          {routeData && (
+            <motion.div
+              key="chokepoints"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 6 }}
+              transition={{ duration: 0.3, ease: "easeOut" }}
+              className="mt-4 rounded-[2rem] bg-[#09090b] border border-white/5 hover:border-white/10 transition-all duration-500 overflow-hidden"
+            >
+              <div className="p-5">
+                {/* Header */}
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <AlertTriangle className="h-3 w-3 text-orange-400" />
+                      <span className="text-[10px] text-[#52525b] uppercase font-semibold tracking-wider">
+                        Route Risk Analysis
+                      </span>
+                    </div>
+                    <h4 className="text-sm font-bold text-white">Detected Chokepoints</h4>
+                  </div>
+                  <span className={cn(
+                    "text-[10px] font-bold px-2 py-1 rounded-full",
+                    routeData.detectedChokepoints.length === 0
+                      ? "bg-green-500/15 text-green-400"
+                      : routeData.detectedChokepoints.some(c => c.severity === "critical")
+                        ? "bg-red-500/15 text-red-400"
+                        : "bg-amber-500/15 text-amber-400"
+                  )}>
+                    {routeData.detectedChokepoints.length === 0
+                      ? "Clear"
+                      : `${routeData.detectedChokepoints.length} found`}
+                  </span>
+                </div>
+
+                {/* Empty state */}
+                {routeData.detectedChokepoints.length === 0 && (
+                  <div className="flex flex-col items-center gap-2 py-4">
+                    <div className="h-8 w-8 rounded-full bg-green-500/10 flex items-center justify-center">
+                      <ShieldCheck className="h-4 w-4 text-green-400" />
+                    </div>
+                    <p className="text-xs text-[#52525b] text-center">No major chokepoints on this route.</p>
+                  </div>
+                )}
+
+                {/* Chokepoint list */}
+                {routeData.detectedChokepoints.length > 0 && (
+                  <ul className="space-y-2">
+                    {routeData.detectedChokepoints.map((cp: DetectedChokepoint, idx) => {
+                      const dotColor = cp.severity === "critical"
+                        ? "bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.7)]"
+                        : cp.severity === "high"
+                          ? "bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.7)]"
+                          : "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.7)]";
+                      const labelColor = cp.severity === "critical"
+                        ? "text-red-400"
+                        : cp.severity === "high"
+                          ? "text-orange-400"
+                          : "text-amber-400";
+                      const badgeBg = cp.severity === "critical"
+                        ? "bg-red-500/10 text-red-400"
+                        : cp.severity === "high"
+                          ? "bg-orange-500/10 text-orange-400"
+                          : "bg-amber-500/10 text-amber-400";
+
+                      return (
+                        <motion.li
+                          key={cp.id}
+                          initial={{ opacity: 0, x: -6 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: idx * 0.06 }}
+                          className="flex items-start gap-3 rounded-xl bg-[#18181b] border border-white/5 p-3"
+                        >
+                          <div className="mt-1 flex-shrink-0">
+                            <span className={`block w-2 h-2 rounded-full ${dotColor}`} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-1 mb-0.5">
+                              <span className={`text-[11px] font-bold truncate ${labelColor}`}>
+                                {cp.name}
+                              </span>
+                              <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full flex-shrink-0 ${badgeBg}`}>
+                                {cp.severity}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-[#52525b] leading-tight">
+                              {cp.description}
+                            </p>
+                          </div>
+                        </motion.li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </aside>
     </div>
   );
