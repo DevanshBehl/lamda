@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import {
   LayoutGrid,
   Activity,
-  Map,
   Clock,
   LogOut,
   ChevronLeft,
@@ -15,7 +14,6 @@ import {
 
 const navItems = [
   { icon: LayoutGrid, label: "Dashboard", href: "/dashboard" },
-  { icon: Map, label: "Map", href: "/map" },
   { icon: Clock, label: "History", href: "/history" },
 ];
 
