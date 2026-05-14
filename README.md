@@ -1,159 +1,109 @@
-# Turborepo starter
+# Lambda Analytics
 
-This Turborepo starter is maintained by the Turborepo core team.
+A supply chain risk management dashboard with real-time maritime routing, chokepoint detection, and interactive geospatial visualization.
 
-## Using this example
+## Tech Stack
 
-Run the following command:
+| Layer | Technology |
+|-------|-----------|
+| Monorepo | Turborepo + pnpm workspaces |
+| Framework | Next.js 16 (App Router), React 19 |
+| Styling | Tailwind CSS v4, Framer Motion |
+| Maps | MapLibre GL (CARTO dark tiles) + deck.gl overlay |
+| Routing | Searoutes API / geographic waypoint fallback |
+| Chokepoints | turf.js intersection detection |
+| UI Components | Radix UI, lucide-react, shadcn/ui |
+| Language | TypeScript (strict) |
+| Package Manager | pnpm 9 |
 
-```sh
-npx create-turbo@latest
+## Monorepo Structure
+
+```
+LAMDA_FRONTEND/
+├── apps/
+│   └── web/                  # Main Next.js dashboard app
+│       ├── app/              # App Router pages & API routes
+│       │   └── api/v1/routing/calculate/
+│       ├── components/
+│       │   └── dashboard/    # All dashboard UI components
+│       └── lib/              # Services & utilities
+│           ├── maritime-routing-service.ts
+│           ├── chokepoint-service.ts
+│           └── routing-types.ts
+├── packages/
+│   ├── ui/                   # Shared React component library
+│   ├── eslint-config/        # Shared ESLint config
+│   └── typescript-config/    # Shared tsconfig
+├── turbo.json
+└── pnpm-workspace.yaml
 ```
 
-## What's inside?
+## Getting Started
 
-This Turborepo includes the following packages/apps:
-
-### Apps and Packages
-
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
-
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
-
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Build
-
-To build all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+**Prerequisites:** Node.js >= 18, pnpm 9
 
 ```sh
-cd my-turborepo
-turbo build
+# Install dependencies
+pnpm install
+
+# Start development server (http://localhost:3000)
+pnpm dev
+
+# Build all packages
+pnpm build
+
+# Type check
+pnpm check-types
+
+# Lint
+pnpm lint
 ```
 
-Without global `turbo`, use your package manager:
+## Environment Variables
 
-```sh
-cd my-turborepo
-npx turbo build
-pnpm dlx turbo build
-pnpm exec turbo build
+Create `apps/web/.env.local`:
+
+```env
+# Optional — falls back to geographic waypoint mock if not set
+SEAROUTES_API_KEY=your_api_key_here
 ```
 
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+## Maritime Routing
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+The route map computes shipping paths between origin and destination ports using either the Searoutes API or a built-in waypoint-based fallback that covers all major trade corridors:
 
-```sh
-turbo build --filter=docs
+- **Zone A** — East Asia (lng > 100°)
+- **Zone B** — Indian Ocean / Middle East (40–100°)
+- **Zone C** — Europe / Mediterranean (−15° to 40°)
+- **Zone D** — Americas East (−90° to −15°)
+- **Zone E** — Americas West (< −90°)
+
+Chokepoints (Suez Canal, Strait of Hormuz, Malacca, Gibraltar, etc.) are detected via `turf.booleanIntersects` against bounding-box polygons and rendered as pulsing Framer Motion markers on the map.
+
+The deck.gl `PathLayer` renders routes as a triple-layer glow effect over the MapLibre base map.
+
+## Key API
+
+`POST /api/v1/routing/calculate`
+
+```json
+{
+  "origin": { "lng": 121.4, "lat": 31.2 },
+  "destination": { "lng": 2.3, "lat": 51.5 }
+}
 ```
 
-Without global `turbo`:
-
-```sh
-npx turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
+Response:
+```json
+{
+  "route": { "type": "Feature", "geometry": { "type": "LineString", ... } },
+  "detectedChokepoints": [{ "name": "Strait of Malacca", ... }]
+}
 ```
 
-### Develop
+## Design System
 
-To develop all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo dev
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo dev
-pnpm exec turbo dev
-pnpm exec turbo dev
-```
-
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo dev --filter=web
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
-
-### Remote Caching
-
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
-
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo login
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo login
-pnpm exec turbo login
-pnpm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo link
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo link
-pnpm exec turbo link
-pnpm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+- Background: `#000000` / `#09090b`
+- Cards: `rounded-[2rem]`, `border-white/5`
+- Accent: neon blue `rgb(59, 130, 246)` / indigo
+- Animations: Framer Motion throughout
