@@ -1,5 +1,5 @@
 {
-  "name": "LAMDA_FRONTEND",
+  "name": "lamdanalytics",
   "private": true,
   "scripts": {
     "build": "turbo run build",
